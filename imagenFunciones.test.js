@@ -1,4 +1,9 @@
-const { normalizaFoto, normalizaFotoCuadradaFondoBlanco, convertirPngAJpg } = require('./imagenFunciones');
+const {
+  normalizaFoto,
+  normalizaFotoCuadradaFondoBlanco,
+  convertirPngAJpg,
+  redimensionarProporcional
+} = require('./imagenFunciones');
 const fs = require('fs/promises');
 const path = require('path');
 const Jimp = require('jimp');
@@ -153,4 +158,48 @@ describe('imagenFunciones', () => {
       expect(rgba.b).toBeLessThan(100);     // Debería tener poco azul
       });
       });
+
+  describe('redimensionarProporcional', () => {
+    test('debería reducir proporcionalmente una imagen que supera el ancho máximo (1920px por defecto)', async () => {
+      const jimpInstance = Jimp.default || Jimp;
+      const inputWide = path.join(testDir, 'wide.jpg');
+      const outputWide = path.join(testDir, 'wide-out.jpg');
+
+      const img = new jimpInstance(2000, 50, '#0000ff');
+      await img.writeAsync(inputWide);
+
+      await redimensionarProporcional(inputWide, outputWide);
+
+      const out = await jimpInstance.read(outputWide);
+      expect(out.getWidth()).toBe(1920);
+      expect(out.getHeight()).toBe(48);
+    });
+
+    test('debería reducir proporcionalmente una imagen que supera el alto máximo (1920px por defecto)', async () => {
+      const jimpInstance = Jimp.default || Jimp;
+      const inputTall = path.join(testDir, 'tall.jpg');
+      const outputTall = path.join(testDir, 'tall-out.jpg');
+
+      const img = new jimpInstance(50, 2000, '#00ff00');
+      await img.writeAsync(inputTall);
+
+      await redimensionarProporcional(inputTall, outputTall);
+
+      const out = await jimpInstance.read(outputTall);
+      expect(out.getWidth()).toBe(48);
+      expect(out.getHeight()).toBe(1920);
+    });
+
+    test('no debería agrandar una imagen menor al máximo', async () => {
+      const jimpInstance = Jimp.default || Jimp;
+      const outputSmall = path.join(testDir, 'small-out.jpg');
+
+      // inputPath es 20x40
+      await redimensionarProporcional(inputPath, outputSmall);
+
+      const out = await jimpInstance.read(outputSmall);
+      expect(out.getWidth()).toBe(20);
+      expect(out.getHeight()).toBe(40);
+    });
+  });
       });

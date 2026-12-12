@@ -37,6 +37,7 @@ normimg --input <ruta_al_directorio> --output <directorio_de_salida> [opciones]
 | `--blur`          | `-b`         | El nivel de desenfoque para el fondo (0-100).                              | `40`                                               |
 | `--white`         | `-W`         | Usa un fondo blanco sólido en lugar de desenfocado. Ignora dimensiones y usa el lado más largo para ser cuadrado. | `false` |
 | `--convert`       | `-P`         | Solo convertir PNG a JPG (sin redimensionar ni normalizar).                | `false` |
+| `--max-size`      | `-m`         | Redimensiona **solo por lotes** manteniendo proporción hasta un ancho/alto máximo (por defecto `1920`). No agranda imágenes menores. | N/A |
 | `--help`          | `-h`         | Muestra el menú de ayuda.                                                  | N/A                                                |
 
 ### 4. ✨ Ejemplos (CLI)
@@ -71,6 +72,12 @@ normimg --input ./img/cuadrada.jpg --width 1920 --height 1080
 normimg --input ./img --output ./solo-jpg --convert
 ```
 
+#### Ejemplo 7: Redimensionar una Carpeta a Máximo 1920x1920px (Solo Lotes)
+```bash
+normimg --input ./img --output ./salida --max-size
+```
+*(También acepta un valor distinto, por ejemplo `--max-size 1280`.)*
+
 ---
 
 ### 5. 📚 Uso como Librería
@@ -84,7 +91,12 @@ npm install normimg
 
 #### B. Ejemplo de Uso en tu Código
 ```javascript
-const { normalizaFoto, normalizaFotoCuadradaFondoBlanco, convertirPngAJpg } = require('normimg');
+const {
+  normalizaFoto,
+  normalizaFotoCuadradaFondoBlanco,
+  convertirPngAJpg,
+  redimensionarProporcional
+} = require('normimg');
 const path = require('path');
 
 async function procesar() {
@@ -100,6 +112,9 @@ async function procesar() {
 
     // Opción D: Conversión simple PNG -> JPG
     await convertirPngAJpg('input.png', 'output.jpg', 85);
+
+    // Opción E: Redimensionamiento proporcional (máximo 1920x1920 por defecto)
+    await redimensionarProporcional('input.jpg', 'output_1920.jpg', 1920, 1920, 80);
     
     console.log('Imágenes procesadas con éxito');
   } catch (error) {
@@ -114,5 +129,6 @@ procesar();
 
 ### 📝 Historial de Versiones
 
+- **v1.5.0**: ✨ Redimensionamiento proporcional por lotes (`--max-size` / `-m`, máximo 1920x1920px), concurrencia controlada en lotes, shebang CLI y código de salida en errores.
 - **v1.4.1**: 🛠️ Mejoras en la configuración de archivos ignorados (`.gitignore`).
 - **v1.4.0**: 🚀 Lanzamiento inicial con soporte para normalización, fondo blanco y conversión PNG a JPG.

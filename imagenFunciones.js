@@ -108,8 +108,39 @@ async function convertirPngAJpg(urlImagen, urlImagenFinal, calidad = 80) {
   }
 }
 
+/**
+ * Redimensiona una imagen proporcionalmente sin superar un ancho y alto máximos.
+ * Si la imagen ya es menor o igual a los límites, mantiene sus dimensiones originales.
+ * @param {string} urlImagen Ruta de la imagen de entrada.
+ * @param {string} urlImagenFinal Ruta de la imagen de salida.
+ * @param {number} [maxAncho=1920] Ancho máximo permitido en píxeles.
+ * @param {number} [maxAlto=1920] Alto máximo permitido en píxeles.
+ * @param {number} [calidad=80] Calidad de la compresión JPG (0-100).
+ */
+async function redimensionarProporcional(urlImagen, urlImagenFinal, maxAncho = 1920, maxAlto = 1920, calidad = 80) {
+  try {
+    const jimpInstance = Jimp.default || Jimp;
+    const imagen = await jimpInstance.read(urlImagen);
+
+    const ancho = imagen.getWidth();
+    const alto = imagen.getHeight();
+
+    if (ancho > maxAncho || alto > maxAlto) {
+      imagen.scaleToFit(maxAncho, maxAlto);
+    }
+
+    // Fondo blanco por si la imagen original tiene transparencia al guardar en JPG
+    imagen.background(0xFFFFFFFF);
+    imagen.quality(calidad);
+    await imagen.writeAsync(urlImagenFinal);
+  } catch (error) {
+    throw new Error(`Error al redimensionar la imagen ${urlImagen}: ${error.message}`);
+  }
+}
+
 module.exports = {
   normalizaFoto,
   normalizaFotoCuadradaFondoBlanco,
   convertirPngAJpg,
+  redimensionarProporcional,
 }
