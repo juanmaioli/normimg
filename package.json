@@ -1,6 +1,6 @@
 {
   "name": "normimg",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "description": "Normaliza una imagen en formato cuadrado rellenado bordes con la misma imagen blurreada",
   "main": "imagenFunciones.js",
   "bin": {
@@ -11,7 +11,8 @@
     "imagenFunciones.js"
   ],
   "scripts": {
-    "test": "jest"
+    "test": "bun test",
+    "build:bin": "bun build ./app.js --compile --outfile normimg"
   },
   "keywords": [
     "image",
@@ -30,8 +31,5 @@
   "dependencies": {
     "jimp": "^0.22.12",
     "yargs": "^17.7.3"
-  },
-  "devDependencies": {
-    "jest": "^30.5.2"
   }
 }

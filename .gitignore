@@ -37,3 +37,4 @@ package-lock.json
 *.tgz
 GEMINI.md
 web-ui/
+/normimg

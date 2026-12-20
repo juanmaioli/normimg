@@ -12,7 +12,7 @@ npm install -g normimg
 
 ### 2. 🚀 Uso como Herramienta de Comandos (CLI)
 
-Una vez instalado, puedes usar el comando `normimg` directamente en tu terminal (o `node app.js` si estás en el directorio del proyecto).
+Una vez instalado, podés usar el comando `normimg` directamente en tu terminal (o `bun app.js` si estás en el directorio del proyecto). También podés compilarlo en un binario único con `bun run build:bin`.
 
 #### A. Procesar un Archivo Individual
 ```bash
@@ -129,6 +129,7 @@ procesar();
 
 ### 📝 Historial de Versiones
 
+- **v1.6.0**: ⚡ Migración a **Bun** (`bun test`, `bun.lock` y script `build:bin` para compilar binario único sin dependencias externas).
 - **v1.5.0**: ✨ Redimensionamiento proporcional por lotes (`--max-size` / `-m`, máximo 1920x1920px), concurrencia controlada en lotes, shebang CLI y código de salida en errores.
 - **v1.4.1**: 🛠️ Mejoras en la configuración de archivos ignorados (`.gitignore`).
 - **v1.4.0**: 🚀 Lanzamiento inicial con soporte para normalización, fondo blanco y conversión PNG a JPG.
