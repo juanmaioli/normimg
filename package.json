@@ -1,6 +1,6 @@
 {
   "name": "normimg",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "description": "Normaliza una imagen en formato cuadrado rellenado bordes con la misma imagen blurreada",
   "main": "imagenFunciones.js",
   "bin": {
@@ -18,7 +18,7 @@
     "image",
     "normalize",
     "square",
-    "jimp",
+    "sharp",
     "cli",
     "image-processing"
   ],
@@ -29,7 +29,7 @@
     "url": "git+https://github.com/juanmaioli/normimg"
   },
   "dependencies": {
-    "jimp": "^0.22.12",
+    "sharp": "^0.35.6",
     "yargs": "^17.7.3"
   }
 }

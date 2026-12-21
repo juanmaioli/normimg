@@ -19,16 +19,20 @@ Una vez instalado, podés usar el comando `normimg` directamente en tu terminal 
 normimg --input <ruta_al_archivo> [opciones]
 ```
 
-#### B. Procesar un Directorio Completo
+#### B. Procesar un Directorio Completo (Recursivo)
 ```bash
 normimg --input <ruta_al_directorio> --output <directorio_de_salida> [opciones]
 ```
+
+- Busca imágenes **recursivamente** en todas las subcarpetas (`jpg`, `jpeg`, `png`, `webp`, `gif`, `tiff`, `avif`), evitando colisiones de nombres e ignorando la carpeta de salida.
+- Muestra una **barra de progreso** (`actual/total`) en tiempo real.
+- **Reanudación automática:** saltea las imágenes que ya existen en destino (`> 0 bytes`) y reprocesa las truncadas.
 
 ### 3. ⚙️ Opciones Disponibles
 
 | Opción Larga      | Opción Corta | Descripción                                                                | Valor por Defecto                                  |
 | ----------------- | ------------ | -------------------------------------------------------------------------- | -------------------------------------------------- |
-| `--input`         | `-i`         | **(Requerido)** Ruta al **archivo** o **directorio** de entrada.             | N/A                                                |
+| `--input`         | `-i`         | **(Requerido)** Ruta al **archivo** o **directorio** de entrada (busca recursivamente en subcarpetas). | N/A |
 | `--output`        | `-o`         | Ruta de salida. Si es un dir, el defecto es `./output`. Si es un archivo, se añade `_final`. | N/A                                                |
 | `--size`          | `-s`         | El tamaño en píxeles para el lado de la imagen (formato cuadrado). Ignorado si se usan `-w` y `-H`. | `Original`                                         |
 | `--width`         | `-w`         | El ancho final de la imagen en píxeles.                                    | `size` o `Original`                                |
@@ -37,7 +41,7 @@ normimg --input <ruta_al_directorio> --output <directorio_de_salida> [opciones]
 | `--blur`          | `-b`         | El nivel de desenfoque para el fondo (0-100).                              | `40`                                               |
 | `--white`         | `-W`         | Usa un fondo blanco sólido en lugar de desenfocado. Ignora dimensiones y usa el lado más largo para ser cuadrado. | `false` |
 | `--convert`       | `-P`         | Solo convertir PNG a JPG (sin redimensionar ni normalizar).                | `false` |
-| `--max-size`      | `-m`         | Redimensiona **solo por lotes** manteniendo proporción hasta un ancho/alto máximo (por defecto `1920`). No agranda imágenes menores. | N/A |
+| `--max-size`      | `-m`         | Redimensiona **solo por lotes** manteniendo proporción hasta un máximo (`1920` por defecto) y separa en `Landscape`, `Portrait` y `Square`. No agranda imágenes menores. | N/A |
 | `--help`          | `-h`         | Muestra el menú de ayuda.                                                  | N/A                                                |
 
 ### 4. ✨ Ejemplos (CLI)
@@ -72,11 +76,11 @@ normimg --input ./img/cuadrada.jpg --width 1920 --height 1080
 normimg --input ./img --output ./solo-jpg --convert
 ```
 
-#### Ejemplo 7: Redimensionar una Carpeta a Máximo 1920x1920px (Solo Lotes)
+#### Ejemplo 7: Redimensionar una Carpeta a Máximo 1920x1920px y Separar por Orientación (Solo Lotes)
 ```bash
 normimg --input ./img --output ./salida --max-size
 ```
-*(También acepta un valor distinto, por ejemplo `--max-size 1280`.)*
+*(Crea las subcarpetas `Landscape`, `Portrait` y `Square` dentro de `./salida` según la relación de aspecto. También acepta un valor distinto, por ejemplo `--max-size 1280`.)*
 
 ---
 
@@ -95,7 +99,8 @@ const {
   normalizaFoto,
   normalizaFotoCuadradaFondoBlanco,
   convertirPngAJpg,
-  redimensionarProporcional
+  redimensionarProporcional,
+  clasificarOrientacion
 } = require('normimg');
 const path = require('path');
 
@@ -129,6 +134,7 @@ procesar();
 
 ### 📝 Historial de Versiones
 
+- **v1.7.0**: 🚀 Migración de `jimp` a **`sharp`** (`libvips` nativo multi-core), búsqueda recursiva en subcarpetas, separación automática en `Landscape`/`Portrait`/`Square` con `-m`, barra de progreso `actual/total` y reanudación automática de lotes.
 - **v1.6.0**: ⚡ Migración a **Bun** (`bun test`, `bun.lock` y script `build:bin` para compilar binario único sin dependencias externas).
 - **v1.5.0**: ✨ Redimensionamiento proporcional por lotes (`--max-size` / `-m`, máximo 1920x1920px), concurrencia controlada en lotes, shebang CLI y código de salida en errores.
 - **v1.4.1**: 🛠️ Mejoras en la configuración de archivos ignorados (`.gitignore`).

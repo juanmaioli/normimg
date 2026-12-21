@@ -3,12 +3,61 @@ const yargs = require('yargs/yargs');
 const { hideBin } = require('yargs/helpers');
 const path = require('path');
 const fs = require('fs/promises');
+const os = require('os');
 const {
   normalizaFoto,
   normalizaFotoCuadradaFondoBlanco,
   convertirPngAJpg,
   redimensionarProporcional
 } = require('./imagenFunciones');
+
+function renderBarraProgreso(actual, total, ancho = 25) {
+  const proporcion = total > 0 ? actual / total : 1;
+  const llenos = Math.round(proporcion * ancho);
+  const vacios = ancho - llenos;
+  const porcentaje = Math.round(proporcion * 100);
+  return `[${'█'.repeat(llenos)}${'░'.repeat(vacios)}] ${actual}/${total} (${porcentaje}%)`;
+}
+
+async function archivoValidoExiste(ruta) {
+  try {
+    const st = await fs.stat(ruta);
+    return st.isFile() && st.size > 0;
+  } catch {
+    return false;
+  }
+}
+
+async function yaProcesada(outputDir, nombreSalida, usaOrientaciones) {
+  if (!usaOrientaciones) {
+    return archivoValidoExiste(path.join(outputDir, nombreSalida));
+  }
+  for (const sub of ['Landscape', 'Portrait', 'Square']) {
+    if (await archivoValidoExiste(path.join(outputDir, sub, nombreSalida))) {
+      return true;
+    }
+  }
+  return false;
+}
+
+async function buscarImagenesRecursivo(dir, outputDirAbs, soloPng = false) {
+  const entradas = await fs.readdir(dir, { withFileTypes: true });
+  const resultados = [];
+  const patron = soloPng ? /\.png$/i : /\.(jpg|jpeg|png|webp|gif|tiff|avif)$/i;
+
+  for (const entrada of entradas) {
+    const rutaCompleta = path.join(dir, entrada.name);
+    if (entrada.isDirectory()) {
+      if (path.resolve(rutaCompleta) === outputDirAbs) continue;
+      const subResultados = await buscarImagenesRecursivo(rutaCompleta, outputDirAbs, soloPng);
+      resultados.push(...subResultados);
+    } else if (entrada.isFile() && patron.test(entrada.name)) {
+      resultados.push(rutaCompleta);
+    }
+  }
+
+  return resultados;
+}
 
 // Función asíncrona principal
 async function main() {
@@ -19,7 +68,7 @@ async function main() {
       .option('i', {
         alias: 'input',
         demandOption: true,
-        describe: 'Ruta del archivo o directorio de entrada',
+        describe: 'Ruta del archivo o directorio de entrada (incluye subcarpetas)',
         type: 'string'
       })
       .option('o', {
@@ -68,7 +117,7 @@ async function main() {
       })
       .option('m', {
         alias: 'max-size',
-        describe: 'Redimensiona por lotes manteniendo proporción hasta un ancho/alto máximo (por defecto 1920px). Solo directorios.',
+        describe: 'Redimensiona por lotes manteniendo proporción hasta un máximo (defecto 1920px) y separa en Landscape, Portrait y Square. Solo directorios.',
         coerce: (val) => {
           if (val === true || val === '') return 1920;
           const num = Number(val);
@@ -96,58 +145,111 @@ async function main() {
 
     if (stats.isDirectory()) {
       // --- LÓGICA PARA PROCESAMIENTO POR LOTES ---
-      console.log(`🔍 Procesando directorio: ${inputPath}`);
+      console.log(`🔍 Procesando directorio (incluyendo subcarpetas): ${inputPath}`);
       const outputDir = argv.output || 'output'; // Directorio de salida por defecto
+      const outputDirAbs = path.resolve(outputDir);
       await fs.mkdir(outputDir, { recursive: true });
 
-      let files = await fs.readdir(inputPath);
-      let imageFiles = files.filter(file => /\.(jpg|jpeg|png|bmp|gif)$/i.test(file));
-
-      // Si convert está activo, solo procesamos PNGs
-      if (convert) {
-        imageFiles = imageFiles.filter(file => /\.png$/i.test(file));
-      }
+      const imageFiles = await buscarImagenesRecursivo(inputPath, outputDirAbs, convert);
 
       if (imageFiles.length === 0) {
-        console.log('🤷 No se encontraron imágenes válidas en el directorio.');
+        console.log('🤷 No se encontraron imágenes válidas en el directorio ni en sus subcarpetas.');
         return;
       }
 
-      console.log(`🖼️  Se encontraron ${imageFiles.length} imágenes. Procesando...`);
+      // Contar nombres base para evitar colisiones entre subcarpetas
+      const conteoNombres = new Map();
+      for (const ruta of imageFiles) {
+        const base = path.parse(ruta).name.toLowerCase();
+        conteoNombres.set(base, (conteoNombres.get(base) || 0) + 1);
+      }
 
-      const concurrencia = 4;
+      const total = imageFiles.length;
+      let procesadas = 0;
+      let salteadas = 0;
+      let errores = 0;
+      const usaOrientaciones = Boolean(maxSize && !convert);
+      const esTTY = Boolean(process.stdout.isTTY);
+
+      const actualizarBarra = () => {
+        const barra = renderBarraProgreso(procesadas, total);
+        if (esTTY) {
+          process.stdout.write(`\r${barra}`);
+        } else if (procesadas === total) {
+          console.log(barra);
+        }
+      };
+
+      console.log(`🖼️  Se encontraron ${total} imágenes. Procesando...`);
+
+      if (usaOrientaciones) {
+        await Promise.all([
+          fs.mkdir(path.join(outputDir, 'Landscape'), { recursive: true }),
+          fs.mkdir(path.join(outputDir, 'Portrait'), { recursive: true }),
+          fs.mkdir(path.join(outputDir, 'Square'), { recursive: true })
+        ]);
+      }
+
+      if (esTTY) actualizarBarra();
+
+      const concurrencia = Math.max(4, Math.min(os.cpus().length, 8));
       let indice = 0;
       const procesarSiguiente = async () => {
-        while (indice < imageFiles.length) {
-          const file = imageFiles[indice++];
-          const inputFile = path.join(inputPath, file);
-          const outputFile = path.join(outputDir, `${path.parse(file).name}${convert ? '.jpg' : '_procesada.jpg'}`);
+        while (indice < total) {
+          const inputFile = imageFiles[indice++];
+          const parsed = path.parse(inputFile);
+          const sufijo = convert ? '.jpg' : '_procesada.jpg';
+          const duplicado = conteoNombres.get(parsed.name.toLowerCase()) > 1;
+          const relDir = path.relative(inputPath, parsed.dir);
+          const prefijo = duplicado && relDir ? `${relDir.replace(/[\\/]+/g, '_')}_` : '';
+          const nombreSalida = `${prefijo}${parsed.name}${sufijo}`;
+          const outputFile = path.join(outputDir, nombreSalida);
 
           try {
+            if (await yaProcesada(outputDir, nombreSalida, usaOrientaciones)) {
+              salteadas++;
+              procesadas++;
+              actualizarBarra();
+              continue;
+            }
+
             if (convert) {
               await convertirPngAJpg(inputFile, outputFile, compression);
-              console.log(`  ✓ ${file} -> ${outputFile} (Conversión)`);
             } else if (maxSize) {
               const maxAncho = width || maxSize;
               const maxAlto = height || maxSize;
-              await redimensionarProporcional(inputFile, outputFile, maxAncho, maxAlto, compression);
-              console.log(`  ✓ ${file} -> ${outputFile} (Máx ${maxAncho}x${maxAlto}px)`);
+              await redimensionarProporcional(
+                inputFile,
+                (orientacion) => path.join(outputDir, orientacion, nombreSalida),
+                maxAncho,
+                maxAlto,
+                compression
+              );
             } else if (white) {
               await normalizaFotoCuadradaFondoBlanco(inputFile, outputFile, compression);
-              console.log(`  ✓ ${file} -> ${outputFile} (Fondo Blanco)`);
             } else {
               await normalizaFoto(inputFile, outputFile, blur, finalWidth, finalHeight, compression);
-              console.log(`  ✓ ${file} -> ${outputFile} (${dimensionLog})`);
             }
+            procesadas++;
+            actualizarBarra();
           } catch (err) {
-            console.error(`  ✗ Error con ${file}: ${err.message}`);
+            errores++;
+            procesadas++;
+            if (esTTY) process.stdout.write('\r\x1b[K');
+            console.error(`  ✗ Error con ${path.relative(inputPath, inputFile)}: ${err.message}`);
+            actualizarBarra();
           }
         }
       };
 
-      const workers = Array.from({ length: Math.min(concurrencia, imageFiles.length) }, () => procesarSiguiente());
+      const workers = Array.from({ length: Math.min(concurrencia, total) }, () => procesarSiguiente());
       await Promise.all(workers);
-      console.log(`\n✅ Proceso por lotes completado. Las imágenes se guardaron en: ${outputDir}`);
+      if (esTTY) process.stdout.write('\n');
+      const nuevas = total - errores - salteadas;
+      const detalles = [`${nuevas} procesadas`];
+      if (salteadas > 0) detalles.push(`${salteadas} salteadas`);
+      if (errores > 0) detalles.push(`${errores} con error`);
+      console.log(`✅ Proceso por lotes completado (${detalles.join(', ')} de ${total}). Las imágenes se guardaron en: ${outputDir}`);
 
     } else if (stats.isFile()) {
       // --- LÓGICA PARA ARCHIVO ÚNICO ---
