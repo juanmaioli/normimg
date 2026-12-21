@@ -134,6 +134,7 @@ procesar();
 
 ### 📝 Historial de Versiones
 
+- **v1.7.1**: 🐛 Corrección de shebang (`#!/usr/bin/env node`) y saltos de línea LF en `app.js` para compatibilidad global al instalar desde npm en Linux/macOS.
 - **v1.7.0**: 🚀 Migración de `jimp` a **`sharp`** (`libvips` nativo multi-core), búsqueda recursiva en subcarpetas, separación automática en `Landscape`/`Portrait`/`Square` con `-m`, barra de progreso `actual/total` y reanudación automática de lotes.
 - **v1.6.0**: ⚡ Migración a **Bun** (`bun test`, `bun.lock` y script `build:bin` para compilar binario único sin dependencias externas).
 - **v1.5.0**: ✨ Redimensionamiento proporcional por lotes (`--max-size` / `-m`, máximo 1920x1920px), concurrencia controlada en lotes, shebang CLI y código de salida en errores.
